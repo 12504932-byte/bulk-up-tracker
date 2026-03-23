@@ -1,0 +1,1415 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>BULK-UP TRACKER</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --bg2: #111111;
+    --card: #161616;
+    --card2: #1c1c1c;
+    --border: #2a2a2a;
+    --neon: #ff6a00;
+    --neon2: #39ff14;
+    --neon3: #00e5ff;
+    --text: #f0f0f0;
+    --muted: #666;
+    --danger: #ff3b5c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans KR', sans-serif;
+    max-width: 430px;
+    margin: 0 auto;
+    min-height: 100vh;
+    padding-bottom: 90px;
+    position: relative;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    top: -50%;
+    right: -30%;
+    width: 500px;
+    height: 500px;
+    background: radial-gradient(circle, rgba(255,106,0,0.07) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Header ── */
+  .header {
+    background: linear-gradient(135deg, #0f0f0f 0%, #1a0f00 100%);
+    padding: 20px 20px 16px;
+    border-bottom: 1px solid rgba(255,106,0,0.3);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(10px);
+  }
+  .header-top { display: flex; justify-content: space-between; align-items: center; }
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 3px;
+    background: linear-gradient(90deg, var(--neon), #ffaa00);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .logo span { color: var(--neon2); -webkit-text-fill-color: var(--neon2); }
+  .date-badge {
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--card2);
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+  }
+  .streak-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .streak-fire { color: var(--neon); font-size: 16px; }
+  .streak-days {
+    color: var(--neon);
+    font-weight: 700;
+    font-size: 14px;
+  }
+
+  /* ── Nav ── */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 430px;
+    max-width: 100vw;
+    background: rgba(15,15,15,0.97);
+    border-top: 1px solid var(--border);
+    display: flex;
+    z-index: 100;
+    backdrop-filter: blur(10px);
+  }
+  .nav-btn {
+    flex: 1;
+    padding: 12px 4px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 9px;
+    font-family: 'Noto Sans KR', sans-serif;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+  }
+  .nav-btn svg { width: 22px; height: 22px; transition: all 0.2s; }
+  .nav-btn.active { color: var(--neon); }
+  .nav-btn.active svg { filter: drop-shadow(0 0 6px var(--neon)); }
+  .nav-btn:hover { color: var(--text); }
+
+  /* ── Pages ── */
+  .page { display: none; padding: 16px; animation: fadeIn 0.25s ease; }
+  .page.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--neon), transparent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .card:hover::after { opacity: 1; }
+  .card-title {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .card-title svg { width: 14px; height: 14px; color: var(--neon); }
+
+  /* ── Dashboard Stats ── */
+  .stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 12px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .stat-card.primary { border-color: rgba(255,106,0,0.4); background: linear-gradient(135deg, #1a0f00, var(--card)); }
+  .stat-card.secondary { border-color: rgba(57,255,20,0.3); background: linear-gradient(135deg, #041a00, var(--card)); }
+  .stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+  .stat-value { font-family: 'Bebas Neue', sans-serif; font-size: 36px; letter-spacing: 2px; line-height: 1; }
+  .stat-value.orange { color: var(--neon); text-shadow: 0 0 20px rgba(255,106,0,0.5); }
+  .stat-value.green { color: var(--neon2); text-shadow: 0 0 20px rgba(57,255,20,0.4); }
+  .stat-unit { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .stat-diff { font-size: 11px; margin-top: 4px; }
+  .stat-diff.up { color: var(--neon2); }
+  .stat-diff.down { color: var(--danger); }
+
+  /* ── Calorie Ring ── */
+  .macro-section { margin-top: 10px; }
+  .macro-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .macro-label { font-size: 12px; color: var(--muted); }
+  .macro-total { font-family: 'Bebas Neue', sans-serif; font-size: 20px; color: var(--neon); letter-spacing: 1px; }
+  .macro-bars { display: flex; flex-direction: column; gap: 8px; }
+  .macro-row { display: flex; align-items: center; gap: 8px; }
+  .macro-name { font-size: 11px; width: 30px; color: var(--muted); }
+  .macro-bar-bg { flex: 1; height: 6px; background: var(--bg2); border-radius: 3px; overflow: hidden; }
+  .macro-bar-fill { height: 100%; border-radius: 3px; transition: width 0.5s cubic-bezier(0.4,0,0.2,1); }
+  .bar-p { background: linear-gradient(90deg, #ff6a00, #ffaa00); }
+  .bar-c { background: linear-gradient(90deg, #00e5ff, #0080ff); }
+  .bar-f { background: linear-gradient(90deg, #39ff14, #00cc44); }
+  .macro-grams { font-size: 11px; color: var(--text); width: 45px; text-align: right; }
+
+  /* ── Progress Bar ── */
+  .prog-label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; }
+  .prog-bar-bg { height: 8px; background: var(--bg2); border-radius: 4px; overflow: hidden; }
+  .prog-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--neon), #ffaa00);
+    border-radius: 4px;
+    transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
+    box-shadow: 0 0 10px rgba(255,106,0,0.5);
+  }
+
+  /* ── Mission Card ── */
+  .mission-card {
+    background: linear-gradient(135deg, #1a0f00, #0f1a00);
+    border: 1px solid rgba(255,106,0,0.3);
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .mission-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 18px;
+    color: var(--neon);
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mission-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+  .mission-item:last-child { border-bottom: none; }
+  .mission-check {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    border: 2px solid var(--neon);
+    cursor: pointer;
+    flex-shrink: 0;
+    margin-top: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+  .mission-check.done {
+    background: var(--neon);
+    border-color: var(--neon);
+  }
+  .mission-check.done::after { content: '✓'; color: #000; font-size: 12px; font-weight: 900; }
+  .mission-text { font-size: 13px; line-height: 1.5; }
+  .mission-text strong { color: var(--neon2); }
+  .mission-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* ── Forms ── */
+  .input-group { margin-bottom: 12px; }
+  .input-label { font-size: 11px; color: var(--muted); margin-bottom: 5px; display: block; text-transform: uppercase; letter-spacing: 1px; }
+  .input-field {
+    width: 100%;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'Noto Sans KR', sans-serif;
+    font-size: 14px;
+    padding: 11px 14px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .input-field:focus {
+    border-color: var(--neon);
+    box-shadow: 0 0 0 3px rgba(255,106,0,0.15);
+  }
+  .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* ── Buttons ── */
+  .btn {
+    width: 100%;
+    padding: 13px;
+    border-radius: 12px;
+    border: none;
+    font-family: 'Noto Sans KR', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--neon), #cc5500);
+    color: #000;
+    box-shadow: 0 4px 20px rgba(255,106,0,0.3);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 25px rgba(255,106,0,0.45); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .btn-ghost:hover { border-color: var(--neon); color: var(--neon); }
+  .btn-sm {
+    padding: 8px 16px;
+    width: auto;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+  .btn-danger { background: rgba(255,59,92,0.15); border: 1px solid rgba(255,59,92,0.3); color: var(--danger); }
+
+  /* ── List Items ── */
+  .list-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .list-item:last-child { border-bottom: none; }
+  .list-item-left { flex: 1; }
+  .list-item-name { font-size: 13px; font-weight: 500; }
+  .list-item-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .list-item-value { font-family: 'Bebas Neue', sans-serif; font-size: 18px; color: var(--neon); letter-spacing: 1px; margin: 0 10px; }
+  .delete-btn { background: none; border: none; color: var(--muted); cursor: pointer; padding: 4px; border-radius: 6px; transition: color 0.2s; }
+  .delete-btn:hover { color: var(--danger); }
+
+  /* ── Exercise Tags ── */
+  .muscle-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .muscle-tag {
+    padding: 6px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--bg2);
+    color: var(--muted);
+  }
+  .muscle-tag.selected { border-color: var(--neon); color: var(--neon); background: rgba(255,106,0,0.1); box-shadow: 0 0 10px rgba(255,106,0,0.2); }
+
+  /* ── Chart ── */
+  .chart-container { position: relative; height: 200px; margin-top: 8px; }
+
+  /* ── Weight Input ── */
+  .weight-display {
+    text-align: center;
+    padding: 20px 0 10px;
+  }
+  .weight-big {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 72px;
+    color: var(--neon);
+    letter-spacing: 4px;
+    line-height: 1;
+    text-shadow: 0 0 30px rgba(255,106,0,0.4);
+    cursor: pointer;
+  }
+  .weight-unit { font-size: 20px; color: var(--muted); }
+  .weight-target { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .weight-target span { color: var(--neon2); font-weight: 700; }
+
+  /* ── Exercise Log ── */
+  .exercise-entry {
+    background: var(--bg2);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border: 1px solid var(--border);
+    animation: slideIn 0.2s ease;
+  }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+  .ex-info { flex: 1; }
+  .ex-name { font-size: 13px; font-weight: 600; }
+  .ex-detail { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .ex-muscle {
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 10px;
+    background: rgba(255,106,0,0.15);
+    color: var(--neon);
+    border: 1px solid rgba(255,106,0,0.2);
+    margin-right: 8px;
+  }
+
+  /* ── Section Headers ── */
+  .section-hd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .section-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px;
+    letter-spacing: 2px;
+    color: var(--text);
+  }
+  .section-badge {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    background: rgba(255,106,0,0.15);
+    color: var(--neon);
+    border: 1px solid rgba(255,106,0,0.2);
+  }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed;
+    top: 80px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-20px);
+    background: var(--neon2);
+    color: #000;
+    padding: 10px 20px;
+    border-radius: 30px;
+    font-size: 13px;
+    font-weight: 700;
+    z-index: 9999;
+    opacity: 0;
+    transition: all 0.3s;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ── Empty State ── */
+  .empty-state {
+    text-align: center;
+    padding: 30px 20px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .empty-icon { font-size: 36px; margin-bottom: 8px; }
+
+  /* ── Motivational Banner ── */
+  .moti-banner {
+    background: linear-gradient(135deg, #1a0800, #001a08);
+    border: 1px solid rgba(255,106,0,0.25);
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .moti-icon { font-size: 28px; flex-shrink: 0; }
+  .moti-text { font-size: 13px; line-height: 1.6; color: #ccc; }
+  .moti-text strong { color: var(--neon); }
+
+  /* ── Summary Row ── */
+  .summary-row {
+    display: grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .summary-item {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 8px;
+    text-align: center;
+  }
+  .summary-val { font-family: 'Bebas Neue', sans-serif; font-size: 24px; color: var(--neon3); letter-spacing: 1px; }
+  .summary-lbl { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  /* ── Profile ── */
+  .profile-avatar {
+    width: 72px; height: 72px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--neon), #cc5500);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 30px;
+    color: #000;
+    margin: 0 auto 12px;
+    box-shadow: 0 0 30px rgba(255,106,0,0.4);
+  }
+</style>
+</head>
+<body>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-top">
+    <div class="logo">BULK<span>-UP</span> TRACKER</div>
+    <div class="date-badge" id="today-date"></div>
+  </div>
+  <div class="streak-bar">
+    <span class="streak-fire">🔥</span>
+    <span class="streak-days" id="streak-count">0</span>
+    <span>일 연속 기록 중</span>
+  </div>
+</div>
+
+<!-- Pages -->
+
+<!-- ── 대시보드 ── -->
+<div class="page active" id="page-dash">
+
+  <div class="weight-display">
+    <div class="weight-big" id="dash-weight" onclick="showWeightModal()">
+      <span id="curr-weight-disp">76.0</span><span class="weight-unit">kg</span>
+    </div>
+    <div class="weight-target">목표: <span>80.0 kg</span> · 남은 목표: <span id="remain-kg">4.0</span> kg</div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card primary">
+      <div class="stat-label">오늘 칼로리</div>
+      <div class="stat-value orange" id="dash-kcal">0</div>
+      <div class="stat-unit">kcal / 2,800 목표</div>
+      <div class="stat-diff" id="kcal-diff"></div>
+    </div>
+    <div class="stat-card secondary">
+      <div class="stat-label">단백질 섭취</div>
+      <div class="stat-value green" id="dash-protein">0</div>
+      <div class="stat-unit">g / <span id="target-protein">120</span>g 목표</div>
+    </div>
+  </div>
+
+  <!-- 칼로리 목표 진척도 -->
+  <div class="card">
+    <div class="card-title">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+      오늘의 영양 현황
+    </div>
+    <div class="macro-section">
+      <div class="macro-header">
+        <span class="macro-label">총 칼로리</span>
+        <span class="macro-total"><span id="macro-kcal-total">0</span> kcal</span>
+      </div>
+      <div class="macro-bars">
+        <div class="macro-row">
+          <span class="macro-name">단백</span>
+          <div class="macro-bar-bg"><div class="macro-bar-fill bar-p" id="bar-p" style="width:0%"></div></div>
+          <span class="macro-grams" id="grams-p">0g</span>
+        </div>
+        <div class="macro-row">
+          <span class="macro-name">탄수</span>
+          <div class="macro-bar-bg"><div class="macro-bar-fill bar-c" id="bar-c" style="width:0%"></div></div>
+          <span class="macro-grams" id="grams-c">0g</span>
+        </div>
+        <div class="macro-row">
+          <span class="macro-name">지방</span>
+          <div class="macro-bar-bg"><div class="macro-bar-fill bar-f" id="bar-f" style="width:0%"></div></div>
+          <span class="macro-grams" id="grams-f">0g</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 오늘의 미션 -->
+  <div class="mission-card">
+    <div class="mission-title">⚡ 오늘의 건강 미션</div>
+
+    <div class="mission-item">
+      <div class="mission-check" id="mc1" onclick="toggleMission(1)"></div>
+      <div>
+        <div class="mission-text">💧 물 <strong>2.0 L</strong> 이상 마시기</div>
+        <div class="mission-sub">아침 500ml · 오전 500ml · 오후 500ml · 저녁 500ml</div>
+      </div>
+    </div>
+    <div class="mission-item">
+      <div class="mission-check" id="mc2" onclick="toggleMission(2)"></div>
+      <div>
+        <div class="mission-text">🧘 스트레칭 <strong>10분</strong></div>
+        <div class="mission-sub">운동 전후 각 5분, 관절 보호 필수</div>
+      </div>
+    </div>
+    <div class="mission-item">
+      <div class="mission-check" id="mc3" onclick="toggleMission(3)"></div>
+      <div>
+        <div class="mission-text">🥩 단백질 <strong>120g</strong> 이상 섭취</div>
+        <div class="mission-sub">매 끼니 30g 이상, 취침 30분 전 카제인 추천</div>
+      </div>
+    </div>
+    <div class="mission-item">
+      <div class="mission-check" id="mc4" onclick="toggleMission(4)"></div>
+      <div>
+        <div class="mission-text">🏋️ 오늘 운동 계획 실행</div>
+        <div class="mission-sub">무리 금지 · 통증 시 즉시 강도 감소</div>
+      </div>
+    </div>
+    <div class="mission-item">
+      <div class="mission-check" id="mc5" onclick="toggleMission(5)"></div>
+      <div>
+        <div class="mission-text">🌙 수면 <strong>7시간</strong> 이상</div>
+        <div class="mission-sub">근육 회복은 수면 중 이루어집니다</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 동기부여 -->
+  <div class="moti-banner">
+    <div class="moti-icon">💪</div>
+    <div class="moti-text" id="moti-text">오늘도 어제보다 <strong>1%</strong> 더 강해지는 날입니다. 63세의 몸은 아직도 성장할 수 있습니다!</div>
+  </div>
+
+</div>
+
+<!-- ── 식단 기록 ── -->
+<div class="page" id="page-food">
+
+  <div class="section-hd">
+    <div class="section-title">식단 기록</div>
+    <div class="section-badge" id="food-count-badge">0 항목</div>
+  </div>
+
+  <!-- 오늘 요약 -->
+  <div class="summary-row">
+    <div class="summary-item">
+      <div class="summary-val" id="sum-kcal">0</div>
+      <div class="summary-lbl">칼로리</div>
+    </div>
+    <div class="summary-item">
+      <div class="summary-val" id="sum-protein">0g</div>
+      <div class="summary-lbl">단백질</div>
+    </div>
+    <div class="summary-item">
+      <div class="summary-val" id="sum-carb">0g</div>
+      <div class="summary-lbl">탄수화물</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+      음식 추가
+    </div>
+    <div class="input-group">
+      <label class="input-label">음식명</label>
+      <input class="input-field" id="food-name" placeholder="예: 닭가슴살 200g" type="text">
+    </div>
+    <div class="input-row">
+      <div class="input-group">
+        <label class="input-label">칼로리 (kcal)</label>
+        <input class="input-field" id="food-kcal" placeholder="0" type="number" min="0">
+      </div>
+      <div class="input-group">
+        <label class="input-label">단백질 (g)</label>
+        <input class="input-field" id="food-protein" placeholder="0" type="number" min="0" step="0.1">
+      </div>
+    </div>
+    <div class="input-row">
+      <div class="input-group">
+        <label class="input-label">탄수화물 (g)</label>
+        <input class="input-field" id="food-carb" placeholder="0" type="number" min="0" step="0.1">
+      </div>
+      <div class="input-group">
+        <label class="input-label">지방 (g)</label>
+        <input class="input-field" id="food-fat" placeholder="0" type="number" min="0" step="0.1">
+      </div>
+    </div>
+
+    <!-- 빠른 선택 -->
+    <div style="margin-bottom:12px;">
+      <div class="input-label" style="margin-bottom:6px;">빠른 선택 (고단백 식품)</div>
+      <div class="muscle-tags" id="quick-foods"></div>
+    </div>
+
+    <button class="btn btn-primary" onclick="addFood()">🍽️ 식단 추가</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+      오늘 먹은 것
+    </div>
+    <div id="food-list"><div class="empty-state"><div class="empty-icon">🍽️</div>아직 기록된 식단이 없어요</div></div>
+  </div>
+
+</div>
+
+<!-- ── 운동 기록 ── -->
+<div class="page" id="page-exercise">
+
+  <div class="section-hd">
+    <div class="section-title">운동 기록</div>
+    <div class="section-badge" id="ex-count-badge">0 세트</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+      운동 추가
+    </div>
+
+    <div class="input-group">
+      <label class="input-label">운동 부위</label>
+      <div class="muscle-tags" id="muscle-tags"></div>
+    </div>
+
+    <div class="input-group">
+      <label class="input-label">운동명</label>
+      <input class="input-field" id="ex-name" placeholder="예: 덤벨 프레스, 밴드 로우..." type="text">
+    </div>
+    <div class="input-row">
+      <div class="input-group">
+        <label class="input-label">세트 수</label>
+        <input class="input-field" id="ex-sets" placeholder="3" type="number" min="1" max="20">
+      </div>
+      <div class="input-group">
+        <label class="input-label">횟수 / 시간</label>
+        <input class="input-field" id="ex-reps" placeholder="12" type="text">
+      </div>
+    </div>
+    <div class="input-group">
+      <label class="input-label">무게 (kg) · 선택</label>
+      <input class="input-field" id="ex-weight" placeholder="맨몸운동은 0 입력" type="number" min="0" step="0.5">
+    </div>
+
+    <div style="background:rgba(255,59,92,0.08);border:1px solid rgba(255,59,92,0.2);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12px;color:#ff8fa0;line-height:1.5;">
+      ⚠️ <strong>안전 주의:</strong> 통증 발생 시 즉시 중단하세요. 관절 통증이 있으면 강도를 낮추고 의사와 상담하세요.
+    </div>
+
+    <button class="btn btn-primary" onclick="addExercise()">💪 운동 기록 추가</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+      오늘의 운동
+    </div>
+    <div id="ex-list"><div class="empty-state"><div class="empty-icon">🏋️</div>아직 기록된 운동이 없어요</div></div>
+  </div>
+
+</div>
+
+<!-- ── 그래프 ── -->
+<div class="page" id="page-graph">
+
+  <div class="section-hd">
+    <div class="section-title">진척도 그래프</div>
+  </div>
+
+  <!-- 체중 기록 -->
+  <div class="card">
+    <div class="card-title">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
+      체중 기록하기
+    </div>
+    <div class="input-row">
+      <div class="input-group">
+        <label class="input-label">현재 체중 (kg)</label>
+        <input class="input-field" id="weight-input" placeholder="76.0" type="number" step="0.1" min="40" max="200">
+      </div>
+      <div class="input-group">
+        <label class="input-label">날짜</label>
+        <input class="input-field" id="weight-date" type="date">
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="addWeight()">📊 체중 기록</button>
+  </div>
+
+  <!-- 체중 차트 -->
+  <div class="card">
+    <div class="card-title">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+      체중 변화 추이
+    </div>
+    <div class="chart-container">
+      <canvas id="weight-chart"></canvas>
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:11px;color:var(--muted);">
+      <span>시작: <span style="color:var(--neon)" id="start-weight-lbl">76.0 kg</span></span>
+      <span>목표: <span style="color:var(--neon2)">80.0 kg</span></span>
+      <span>현재: <span style="color:var(--neon3)" id="curr-weight-lbl">76.0 kg</span></span>
+    </div>
+  </div>
+
+  <!-- 칼로리 차트 -->
+  <div class="card">
+    <div class="card-title">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"/></svg>
+      주간 칼로리 섭취
+    </div>
+    <div class="chart-container">
+      <canvas id="calorie-chart"></canvas>
+    </div>
+  </div>
+
+  <!-- 체중 기록 목록 -->
+  <div class="card">
+    <div class="card-title">최근 체중 기록</div>
+    <div id="weight-history"></div>
+  </div>
+
+</div>
+
+<!-- ── 프로필 ── -->
+<div class="page" id="page-profile">
+
+  <div style="text-align:center;padding:20px 0 10px;">
+    <div class="profile-avatar">63</div>
+    <div style="font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:3px;">건강 전사</div>
+    <div style="font-size:13px;color:var(--muted);margin-top:4px;">벌크업 프로젝트 진행 중 🔥</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">내 정보</div>
+    <div class="input-group">
+      <label class="input-label">나이</label>
+      <input class="input-field" id="p-age" value="63" type="number">
+    </div>
+    <div class="input-row">
+      <div class="input-group">
+        <label class="input-label">키 (cm)</label>
+        <input class="input-field" id="p-height" value="172" type="number">
+      </div>
+      <div class="input-group">
+        <label class="input-label">목표 체중 (kg)</label>
+        <input class="input-field" id="p-goal" value="80" type="number" step="0.1">
+      </div>
+    </div>
+    <div class="input-row">
+      <div class="input-group">
+        <label class="input-label">칼로리 목표</label>
+        <input class="input-field" id="p-kcal-goal" value="2800" type="number">
+      </div>
+      <div class="input-group">
+        <label class="input-label">단백질 목표 (g)</label>
+        <input class="input-field" id="p-protein-goal" value="120" type="number">
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="saveProfile()">💾 저장</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">운동 가이드 (63세 맞춤)</div>
+    <div style="font-size:13px;line-height:1.8;color:#bbb;">
+      <div style="margin-bottom:8px;">🟠 <strong style="color:var(--neon)">세트 구성</strong>: 3세트 × 10~15회 (초보자)</div>
+      <div style="margin-bottom:8px;">🟢 <strong style="color:var(--neon2)">휴식 시간</strong>: 세트 간 90초~2분</div>
+      <div style="margin-bottom:8px;">🔵 <strong style="color:var(--neon3)">운동 빈도</strong>: 주 3~4일 (근육별 주 2회)</div>
+      <div style="margin-bottom:8px;">⚠️ <strong style="color:#ffaa00">관절 보호</strong>: 무릎·허리 통증 시 즉시 중단</div>
+      <div style="margin-bottom:8px;">💤 <strong style="color:#cc88ff">회복</strong>: 동일 근육군 48~72시간 휴식</div>
+      <div>📈 <strong style="color:#ff6a88">점진적 과부하</strong>: 매 2주마다 무게 또는 횟수 소폭 증가</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">데이터 관리</div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-ghost btn-sm" onclick="exportData()">📤 내보내기</button>
+      <button class="btn btn-danger btn-sm" onclick="clearToday()">🗑️ 오늘 데이터 초기화</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- Weight Modal -->
+<div id="weight-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:999;display:none;align-items:center;justify-content:center;">
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:20px;padding:24px;width:300px;max-width:90vw;">
+    <div style="font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:2px;margin-bottom:16px;color:var(--neon);">체중 업데이트</div>
+    <input class="input-field" id="modal-weight" placeholder="76.5" type="number" step="0.1" style="margin-bottom:12px;">
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-primary" style="flex:1;" onclick="saveWeightModal()">저장</button>
+      <button class="btn btn-ghost" style="flex:1;" onclick="closeWeightModal()">취소</button>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom Nav -->
+<div class="bottom-nav">
+  <button class="nav-btn active" id="nav-dash" onclick="switchPage('dash')">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+    대시보드
+  </button>
+  <button class="nav-btn" id="nav-food" onclick="switchPage('food')">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+    식단
+  </button>
+  <button class="nav-btn" id="nav-exercise" onclick="switchPage('exercise')">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+    운동
+  </button>
+  <button class="nav-btn" id="nav-graph" onclick="switchPage('graph')">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+    그래프
+  </button>
+  <button class="nav-btn" id="nav-profile" onclick="switchPage('profile')">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+    프로필
+  </button>
+</div>
+
+<script>
+// ── State & Storage ──────────────────────────────────────────────
+const TODAY = new Date().toISOString().split('T')[0];
+
+function load(key, def) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; }
+  catch { return def; }
+}
+function save(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+
+let profile = load('bup_profile', { age:63, height:172, goalWeight:80, kcalGoal:2800, proteinGoal:120, currentWeight:76.0 });
+let foods = load('bup_foods_' + TODAY, []);
+let exercises = load('bup_ex_' + TODAY, []);
+let missions = load('bup_missions_' + TODAY, {1:false,2:false,3:false,4:false,5:false});
+let weightLog = load('bup_weights', [{date:TODAY, weight:76.0}]);
+let calorieLog = load('bup_calorie_log', {});
+
+// Quick food presets
+const QUICK_FOODS = [
+  {name:'닭가슴살 200g', kcal:220, p:46, c:0, f:3},
+  {name:'달걀 3개', kcal:234, p:18, c:2, f:15},
+  {name:'그릭요거트 200g', kcal:146, p:17, c:8, f:5},
+  {name:'참치캔 150g', kcal:180, p:30, c:0, f:6},
+  {name:'두부 반모', kcal:130, p:14, c:3, f:7},
+  {name:'고구마 200g', kcal:172, p:3, c:40, f:0},
+  {name:'현미밥 200g', kcal:292, p:6, c:63, f:2},
+  {name:'바나나 1개', kcal:89, p:1, c:23, f:0},
+];
+
+const MUSCLES = ['가슴','등','어깨','팔','하체','복근','유산소','전신'];
+const MOTIVATIONS = [
+  '오늘도 어제보다 <strong>1%</strong> 더 강해지는 날입니다. 63세의 몸은 아직도 성장할 수 있습니다!',
+  '근육은 <strong>포기하지 않는 사람</strong>에게만 자랍니다. 오늘 하루도 최선을!',
+  '80kg 목표까지 한 걸음씩. <strong>꾸준함</strong>이 최고의 무기입니다.',
+  '쉬운 길은 강한 몸을 만들지 않습니다. <strong>오늘의 땀</strong>이 내일의 근육입니다.',
+  '단주를 선택한 당신은 이미 <strong>강인한 의지</strong>를 가졌습니다. 운동도 마찬가지!',
+  '건강한 노후는 <strong>지금 이 순간</strong>의 선택에서 시작됩니다.',
+];
+
+// ── Init ─────────────────────────────────────────────────────────
+function init() {
+  // Date
+  const d = new Date();
+  document.getElementById('today-date').textContent =
+    `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`;
+
+  // Weight date default
+  document.getElementById('weight-date').value = TODAY;
+  document.getElementById('weight-input').value = '';
+
+  // Streak
+  calcStreak();
+
+  // Quick foods
+  const qf = document.getElementById('quick-foods');
+  QUICK_FOODS.forEach((f,i) => {
+    const t = document.createElement('div');
+    t.className = 'muscle-tag';
+    t.textContent = f.name;
+    t.onclick = () => fillQuickFood(i);
+    qf.appendChild(t);
+  });
+
+  // Muscle tags
+  const mt = document.getElementById('muscle-tags');
+  MUSCLES.forEach(m => {
+    const t = document.createElement('div');
+    t.className = 'muscle-tag';
+    t.textContent = m;
+    t.onclick = () => {
+      document.querySelectorAll('#muscle-tags .muscle-tag').forEach(x => x.classList.remove('selected'));
+      t.classList.add('selected');
+    };
+    mt.appendChild(t);
+  });
+
+  // Profile fields
+  document.getElementById('p-age').value = profile.age || 63;
+  document.getElementById('p-height').value = profile.height || 172;
+  document.getElementById('p-goal').value = profile.goalWeight || 80;
+  document.getElementById('p-kcal-goal').value = profile.kcalGoal || 2800;
+  document.getElementById('p-protein-goal').value = profile.proteinGoal || 120;
+
+  // Motivation
+  document.getElementById('moti-text').innerHTML = MOTIVATIONS[Math.floor(Math.random()*MOTIVATIONS.length)];
+
+  // Render missions
+  Object.keys(missions).forEach(k => {
+    if(missions[k]) document.getElementById('mc'+k)?.classList.add('done');
+  });
+
+  renderDash();
+  renderFoodList();
+  renderExList();
+  renderWeightHistory();
+  initCharts();
+}
+
+function calcStreak() {
+  let streak = 0;
+  const d = new Date();
+  for(let i=0; i<60; i++) {
+    const key = d.toISOString().split('T')[0];
+    const f = load('bup_foods_'+key, []);
+    const e = load('bup_ex_'+key, []);
+    if(f.length > 0 || e.length > 0) streak++;
+    else if(i > 0) break;
+    d.setDate(d.getDate()-1);
+  }
+  document.getElementById('streak-count').textContent = streak;
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────
+function renderDash() {
+  const totKcal = foods.reduce((s,f)=>s+(+f.kcal||0),0);
+  const totP = foods.reduce((s,f)=>s+(+f.protein||0),0);
+  const totC = foods.reduce((s,f)=>s+(+f.carb||0),0);
+  const totF = foods.reduce((s,f)=>s+(+f.fat||0),0);
+
+  const cw = profile.currentWeight || 76;
+  const gw = profile.goalWeight || 80;
+  const remain = Math.max(0, gw - cw).toFixed(1);
+
+  document.getElementById('curr-weight-disp').textContent = cw.toFixed(1);
+  document.getElementById('remain-kg').textContent = remain;
+  document.getElementById('dash-kcal').textContent = totKcal;
+  document.getElementById('dash-protein').textContent = totP.toFixed(0);
+  document.getElementById('target-protein').textContent = profile.proteinGoal || 120;
+  document.getElementById('macro-kcal-total').textContent = totKcal;
+
+  const pg = profile.proteinGoal || 120;
+  const kg = profile.kcalGoal || 2800;
+  const diff = totKcal - kg;
+  const diffEl = document.getElementById('kcal-diff');
+  if(diff > 0) { diffEl.textContent = `+${diff} kcal 초과`; diffEl.className='stat-diff up'; }
+  else if(diff < 0) { diffEl.textContent = `${Math.abs(diff)} kcal 부족`; diffEl.className='stat-diff down'; }
+  else { diffEl.textContent = '목표 달성!'; diffEl.className='stat-diff up'; }
+
+  // bars
+  document.getElementById('bar-p').style.width = Math.min(100, totP/pg*100) + '%';
+  document.getElementById('bar-c').style.width = Math.min(100, totC/300*100) + '%';
+  document.getElementById('bar-f').style.width = Math.min(100, totF/90*100) + '%';
+  document.getElementById('grams-p').textContent = totP.toFixed(0)+'g';
+  document.getElementById('grams-c').textContent = totC.toFixed(0)+'g';
+  document.getElementById('grams-f').textContent = totF.toFixed(0)+'g';
+
+  // food summary
+  document.getElementById('sum-kcal').textContent = totKcal;
+  document.getElementById('sum-protein').textContent = totP.toFixed(0)+'g';
+  document.getElementById('sum-carb').textContent = totC.toFixed(0)+'g';
+  document.getElementById('food-count-badge').textContent = foods.length+' 항목';
+}
+
+// ── Food ──────────────────────────────────────────────────────────
+function fillQuickFood(i) {
+  const f = QUICK_FOODS[i];
+  document.getElementById('food-name').value = f.name;
+  document.getElementById('food-kcal').value = f.kcal;
+  document.getElementById('food-protein').value = f.p;
+  document.getElementById('food-carb').value = f.c;
+  document.getElementById('food-fat').value = f.f;
+}
+
+function addFood() {
+  const name = document.getElementById('food-name').value.trim();
+  const kcal = parseFloat(document.getElementById('food-kcal').value) || 0;
+  const protein = parseFloat(document.getElementById('food-protein').value) || 0;
+  const carb = parseFloat(document.getElementById('food-carb').value) || 0;
+  const fat = parseFloat(document.getElementById('food-fat').value) || 0;
+  if(!name) { showToast('음식명을 입력해주세요!'); return; }
+  foods.push({name, kcal, protein, carb, fat, time: new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})});
+  save('bup_foods_'+TODAY, foods);
+
+  // calorie log
+  if(!calorieLog[TODAY]) calorieLog[TODAY] = 0;
+  calorieLog[TODAY] += kcal;
+  save('bup_calorie_log', calorieLog);
+
+  document.getElementById('food-name').value='';
+  document.getElementById('food-kcal').value='';
+  document.getElementById('food-protein').value='';
+  document.getElementById('food-carb').value='';
+  document.getElementById('food-fat').value='';
+  renderFoodList();
+  renderDash();
+  updateCalorieChart();
+  showToast('✅ 식단 추가 완료!');
+}
+
+function renderFoodList() {
+  const el = document.getElementById('food-list');
+  if(!foods.length) { el.innerHTML='<div class="empty-state"><div class="empty-icon">🍽️</div>아직 기록된 식단이 없어요</div>'; return; }
+  el.innerHTML = foods.map((f,i)=>`
+    <div class="list-item">
+      <div class="list-item-left">
+        <div class="list-item-name">${f.name}</div>
+        <div class="list-item-sub">단백 ${f.protein}g · 탄수 ${f.carb}g · 지방 ${f.fat}g · ${f.time}</div>
+      </div>
+      <div class="list-item-value">${f.kcal}</div>
+      <button class="delete-btn" onclick="deleteFood(${i})">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>`).join('');
+}
+
+function deleteFood(i) {
+  calorieLog[TODAY] = Math.max(0, (calorieLog[TODAY]||0) - (foods[i].kcal||0));
+  save('bup_calorie_log', calorieLog);
+  foods.splice(i,1);
+  save('bup_foods_'+TODAY, foods);
+  renderFoodList();
+  renderDash();
+  updateCalorieChart();
+  showToast('🗑️ 삭제됨');
+}
+
+// ── Exercise ──────────────────────────────────────────────────────
+function addExercise() {
+  const muscle = document.querySelector('#muscle-tags .muscle-tag.selected')?.textContent || '기타';
+  const name = document.getElementById('ex-name').value.trim();
+  const sets = document.getElementById('ex-sets').value || '3';
+  const reps = document.getElementById('ex-reps').value || '10';
+  const weight = document.getElementById('ex-weight').value || '0';
+  if(!name) { showToast('운동명을 입력해주세요!'); return; }
+  exercises.push({muscle, name, sets, reps, weight, time: new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})});
+  save('bup_ex_'+TODAY, exercises);
+  document.getElementById('ex-name').value='';
+  document.getElementById('ex-sets').value='';
+  document.getElementById('ex-reps').value='';
+  document.getElementById('ex-weight').value='';
+  renderExList();
+  showToast('💪 운동 기록 완료!');
+}
+
+function renderExList() {
+  const el = document.getElementById('ex-list');
+  const totalSets = exercises.reduce((s,e)=>s+(parseInt(e.sets)||0),0);
+  document.getElementById('ex-count-badge').textContent = totalSets+' 세트';
+  if(!exercises.length) { el.innerHTML='<div class="empty-state"><div class="empty-icon">🏋️</div>아직 기록된 운동이 없어요</div>'; return; }
+  el.innerHTML = exercises.map((e,i)=>`
+    <div class="exercise-entry">
+      <div class="ex-info">
+        <div class="ex-name"><span class="ex-muscle">${e.muscle}</span>${e.name}</div>
+        <div class="ex-detail">${e.sets}세트 × ${e.reps}회 ${e.weight>0?'· '+e.weight+'kg':''} · ${e.time}</div>
+      </div>
+      <button class="delete-btn" onclick="deleteEx(${i})">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>`).join('');
+}
+
+function deleteEx(i) {
+  exercises.splice(i,1);
+  save('bup_ex_'+TODAY, exercises);
+  renderExList();
+  showToast('🗑️ 삭제됨');
+}
+
+// ── Weight ────────────────────────────────────────────────────────
+function addWeight() {
+  const w = parseFloat(document.getElementById('weight-input').value);
+  const d = document.getElementById('weight-date').value || TODAY;
+  if(!w || w < 40 || w > 200) { showToast('올바른 체중을 입력해주세요!'); return; }
+  const exists = weightLog.findIndex(x=>x.date===d);
+  if(exists>=0) weightLog[exists].weight = w;
+  else weightLog.push({date:d, weight:w});
+  weightLog.sort((a,b)=>a.date.localeCompare(b.date));
+  save('bup_weights', weightLog);
+  if(d===TODAY) { profile.currentWeight = w; save('bup_profile', profile); }
+  document.getElementById('weight-input').value='';
+  renderWeightHistory();
+  updateWeightChart();
+  renderDash();
+  showToast('📊 체중 기록 완료!');
+}
+
+function renderWeightHistory() {
+  const el = document.getElementById('weight-history');
+  const recent = [...weightLog].reverse().slice(0,7);
+  if(!recent.length) { el.innerHTML='<div class="empty-state"><div class="empty-icon">⚖️</div>체중 기록 없음</div>'; return; }
+  const first = weightLog[0]?.weight || 76;
+  const curr = recent[0]?.weight || 76;
+  document.getElementById('start-weight-lbl').textContent = first+' kg';
+  document.getElementById('curr-weight-lbl').textContent = curr+' kg';
+  el.innerHTML = recent.map((w,i)=>{
+    const prev = recent[i+1];
+    const diff = prev ? (w.weight - prev.weight).toFixed(1) : null;
+    const diffStr = diff ? `<span style="color:${diff>=0?'var(--neon2)':'var(--danger)'}">${diff>=0?'+':''}${diff}kg</span>` : '';
+    return `<div class="list-item">
+      <div class="list-item-left"><div class="list-item-name">${w.date}</div></div>
+      <div style="display:flex;align-items:center;gap:8px;">${diffStr}<div class="list-item-value">${w.weight}</div></div>
+      <button class="delete-btn" onclick="deleteWeight('${w.date}')">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>`;
+  }).join('');
+}
+
+function deleteWeight(date) {
+  weightLog = weightLog.filter(w=>w.date!==date);
+  save('bup_weights', weightLog);
+  renderWeightHistory();
+  updateWeightChart();
+  showToast('🗑️ 삭제됨');
+}
+
+// ── Charts ────────────────────────────────────────────────────────
+let weightChart, calorieChart;
+
+function initCharts() {
+  const wCtx = document.getElementById('weight-chart').getContext('2d');
+  const cCtx = document.getElementById('calorie-chart').getContext('2d');
+
+  Chart.defaults.color = '#666';
+  Chart.defaults.font.family = "'Noto Sans KR', sans-serif";
+
+  const wData = weightLog.slice(-14);
+  weightChart = new Chart(wCtx, {
+    type: 'line',
+    data: {
+      labels: wData.map(w=>w.date.slice(5)),
+      datasets: [{
+        label: '체중 (kg)',
+        data: wData.map(w=>w.weight),
+        borderColor: '#ff6a00',
+        backgroundColor: 'rgba(255,106,0,0.1)',
+        borderWidth: 2.5,
+        pointBackgroundColor: '#ff6a00',
+        pointRadius: 5,
+        pointHoverRadius: 7,
+        tension: 0.3,
+        fill: true,
+      },{
+        label: '목표 (80kg)',
+        data: wData.map(()=>80),
+        borderColor: 'rgba(57,255,20,0.5)',
+        borderWidth: 1.5,
+        borderDash: [6,4],
+        pointRadius: 0,
+        fill: false,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { maxTicksLimit: 7, font:{size:10} } },
+        y: { grid: { color: 'rgba(255,255,255,0.05)' }, min: 70, max: 85, ticks: { font:{size:10} } }
+      }
+    }
+  });
+
+  // Calorie chart — last 7 days
+  const days = [];
+  const cals = [];
+  for(let i=6;i>=0;i--) {
+    const d = new Date(); d.setDate(d.getDate()-i);
+    const key = d.toISOString().split('T')[0];
+    days.push(key.slice(5));
+    cals.push(calorieLog[key] || 0);
+  }
+
+  calorieChart = new Chart(cCtx, {
+    type: 'bar',
+    data: {
+      labels: days,
+      datasets: [{
+        label: '칼로리 (kcal)',
+        data: cals,
+        backgroundColor: cals.map(c=>c >= (profile.kcalGoal||2800) ? 'rgba(57,255,20,0.7)' : 'rgba(255,106,0,0.7)'),
+        borderColor: cals.map(c=>c >= (profile.kcalGoal||2800) ? '#39ff14' : '#ff6a00'),
+        borderWidth: 1.5,
+        borderRadius: 6,
+      },{
+        label: '목표',
+        data: days.map(()=>profile.kcalGoal||2800),
+        type: 'line',
+        borderColor: 'rgba(255,255,255,0.3)',
+        borderDash: [6,4],
+        borderWidth: 1.5,
+        pointRadius: 0,
+        fill: false,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { font:{size:10} } },
+        y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { font:{size:10} } }
+      }
+    }
+  });
+}
+
+function updateWeightChart() {
+  const wData = weightLog.slice(-14);
+  weightChart.data.labels = wData.map(w=>w.date.slice(5));
+  weightChart.data.datasets[0].data = wData.map(w=>w.weight);
+  weightChart.data.datasets[1].data = wData.map(()=>80);
+  weightChart.update();
+}
+
+function updateCalorieChart() {
+  const days = [];
+  const cals = [];
+  for(let i=6;i>=0;i--) {
+    const d = new Date(); d.setDate(d.getDate()-i);
+    const key = d.toISOString().split('T')[0];
+    days.push(key.slice(5));
+    cals.push(calorieLog[key] || 0);
+  }
+  calorieChart.data.labels = days;
+  calorieChart.data.datasets[0].data = cals;
+  calorieChart.data.datasets[0].backgroundColor = cals.map(c=>c>=(profile.kcalGoal||2800)?'rgba(57,255,20,0.7)':'rgba(255,106,0,0.7)');
+  calorieChart.data.datasets[0].borderColor = cals.map(c=>c>=(profile.kcalGoal||2800)?'#39ff14':'#ff6a00');
+  calorieChart.update();
+}
+
+// ── Missions ──────────────────────────────────────────────────────
+function toggleMission(n) {
+  missions[n] = !missions[n];
+  save('bup_missions_'+TODAY, missions);
+  const el = document.getElementById('mc'+n);
+  el.classList.toggle('done', missions[n]);
+  if(missions[n]) showToast('✅ 미션 완료!');
+}
+
+// ── Profile ───────────────────────────────────────────────────────
+function saveProfile() {
+  profile.age = parseInt(document.getElementById('p-age').value) || 63;
+  profile.height = parseInt(document.getElementById('p-height').value) || 172;
+  profile.goalWeight = parseFloat(document.getElementById('p-goal').value) || 80;
+  profile.kcalGoal = parseInt(document.getElementById('p-kcal-goal').value) || 2800;
+  profile.proteinGoal = parseInt(document.getElementById('p-protein-goal').value) || 120;
+  save('bup_profile', profile);
+  renderDash();
+  updateCalorieChart();
+  showToast('💾 프로필 저장 완료!');
+}
+
+// ── Weight Modal ──────────────────────────────────────────────────
+function showWeightModal() {
+  document.getElementById('modal-weight').value = profile.currentWeight || 76;
+  document.getElementById('weight-modal').style.display = 'flex';
+}
+function closeWeightModal() { document.getElementById('weight-modal').style.display = 'none'; }
+function saveWeightModal() {
+  const w = parseFloat(document.getElementById('modal-weight').value);
+  if(!w || w<40||w>200) { showToast('올바른 체중 입력!'); return; }
+  profile.currentWeight = w;
+  save('bup_profile', profile);
+  const exists = weightLog.findIndex(x=>x.date===TODAY);
+  if(exists>=0) weightLog[exists].weight=w;
+  else weightLog.push({date:TODAY,weight:w});
+  weightLog.sort((a,b)=>a.date.localeCompare(b.date));
+  save('bup_weights', weightLog);
+  closeWeightModal();
+  renderDash();
+  renderWeightHistory();
+  updateWeightChart();
+  showToast('⚖️ 체중 업데이트 완료!');
+}
+
+// ── Utils ─────────────────────────────────────────────────────────
+function switchPage(p) {
+  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(x=>x.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  document.getElementById('nav-'+p).classList.add('active');
+  if(p==='graph') { renderWeightHistory(); updateWeightChart(); updateCalorieChart(); }
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+function exportData() {
+  const data = { profile, foods, exercises, weightLog, calorieLog, missions, exportDate: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a = document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download = 'bulk-up-data-'+TODAY+'.json'; a.click();
+  showToast('📤 데이터 내보내기 완료!');
+}
+
+function clearToday() {
+  if(!confirm('오늘의 식단, 운동, 미션 데이터를 초기화합니다. 계속할까요?')) return;
+  foods=[]; exercises=[]; missions={1:false,2:false,3:false,4:false,5:false};
+  save('bup_foods_'+TODAY, foods);
+  save('bup_ex_'+TODAY, exercises);
+  save('bup_missions_'+TODAY, missions);
+  delete calorieLog[TODAY];
+  save('bup_calorie_log', calorieLog);
+  [1,2,3,4,5].forEach(n=>document.getElementById('mc'+n)?.classList.remove('done'));
+  renderFoodList(); renderExList(); renderDash(); updateCalorieChart();
+  showToast('🗑️ 오늘 데이터 초기화 완료');
+}
+
+// Close modal on backdrop click
+document.getElementById('weight-modal').addEventListener('click', function(e) {
+  if(e.target===this) closeWeightModal();
+});
+
+// ── Start ──────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
